@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Neon Brick Breaker — Game Hancurkan Bata Klasik</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body {
+    background:#0a0618;
+    color:#e8f6ff;
+    font-family:"Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-height:100dvh; padding:10px; overflow:hidden;
+    background-image:radial-gradient(ellipse at 50% -10%, #2a0a4a 0%, #0a0618 60%);
+  }
+  #bungkus { width:min(100%, calc((100dvh - 130px) * 0.8), 520px); }
+  h1 {
+    text-align:center; font-size:clamp(20px, 6vw, 30px); letter-spacing:2px; margin-bottom:6px;
+    color:#39ff9c; text-shadow:0 0 8px #39ff9c, 0 0 22px rgba(57,255,156,.55);
+  }
+  h1 .pink { color:#ff2e97; text-shadow:0 0 8px #ff2e97, 0 0 22px rgba(255,46,151,.55); }
+  #hud {
+    display:flex; justify-content:space-between; align-items:center; gap:6px;
+    font-size:clamp(13px, 3.6vw, 16px); font-weight:bold; padding:4px 2px 8px;
+  }
+  #hud .label { color:#8be9fd; font-weight:normal; font-size:.78em; display:block; letter-spacing:1px; }
+  #nyawa { color:#ff2e97; text-shadow:0 0 8px rgba(255,46,151,.8); letter-spacing:2px; }
+  .tombol-kecil {
+    background:#1a0f38; color:#8be9fd; border:1px solid #00e5ff; border-radius:8px;
+    padding:6px 10px; font-size:15px; cursor:pointer; box-shadow:0 0 8px rgba(0,229,255,.35);
+  }
+  .tombol-kecil:active { transform:scale(.95); }
+  #panggung { position:relative; width:100%; aspect-ratio:4/5; }
+  canvas {
+    display:block; width:100%; height:100%; border-radius:12px;
+    border:2px solid #00e5ff; background:#0d0722;
+    box-shadow:0 0 18px rgba(0,229,255,.45), inset 0 0 40px rgba(42,10,74,.6);
+    touch-action:none;
+  }
+  .lapisan {
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:14px; text-align:center; padding:20px; border-radius:12px;
+    background:rgba(10,6,24,.82); z-index:2;
+  }
+  .lapisan.sembunyi { display:none; }
+  .lapisan h2 { font-size:clamp(24px, 7vw, 36px); letter-spacing:2px; color:#39ff9c; text-shadow:0 0 12px rgba(57,255,156,.8); }
+  .lapisan h2.merah { color:#ff2e97; text-shadow:0 0 12px rgba(255,46,151,.8); }
+  .lapisan p { font-size:clamp(14px, 4vw, 16px); line-height:1.55; color:#cfe9ff; max-width:340px; }
+  .lapisan .skor-akhir { font-size:clamp(18px, 5vw, 22px); font-weight:bold; color:#ffe93d; text-shadow:0 0 10px rgba(255,233,61,.7); }
+  .tombol-besar {
+    background:#39ff9c; color:#04240f; border:none; border-radius:10px; cursor:pointer;
+    padding:14px 34px; font-size:clamp(16px, 4.5vw, 19px); font-weight:bold; letter-spacing:1px;
+    box-shadow:0 0 18px rgba(57,255,156,.65);
+  }
+  .tombol-besar:active { transform:scale(.96); }
+  #petunjuk { text-align:center; font-size:13px; color:#9db8d9; margin-top:8px; line-height:1.5; }
+</style>
+</head>
+<body>
+<div id="bungkus">
+  <h1>NEON <span class="pink">BRICK</span> BREAKER</h1>
+  <div id="hud">
+    <div><span class="label">SKOR</span><span id="skor">0</span></div>
+    <div><span class="label">LEVEL</span><span id="level">1</span></div>
+    <div><span class="label">NYAWA</span><span id="nyawa">♥♥♥</span></div>
+    <div><span class="label">REKOR</span><span id="rekor">0</span></div>
+    <button class="tombol-kecil" id="tombolJeda" title="Jeda (Spasi)">⏸</button>
+    <button class="tombol-kecil" id="tombolSuara" title="Suara nyala/mati">🔊</button>
+  </div>
+  <div id="panggung">
+    <canvas id="kanvas" width="480" height="600"></canvas>
+
+    <div class="lapisan" id="layarMulai">
+      <h2>NEON BRICK BREAKER</h2>
+      <p>Geser paddle-nya, pantulkan bola, dan hancurkan semua bata neon! Tangkap kapsul <b style="color:#39ff9c">★</b> buat paddle jadi lebar. Jangan sampai bolanya jatuh — nyawamu cuma 3.</p>
+      <button class="tombol-besar" id="tombolMulai">▶ MULAI MAIN</button>
+      <p style="font-size:13px;color:#9db8d9">HP: geser jari + ketuk buat meluncurkan bola<br>Komputer: ← → atau A/D, Spasi buat meluncurkan</p>
+    </div>
+
+    <div class="lapisan sembunyi" id="layarJeda">
+      <h2>JEDA</h2>
+      <p>Istirahat dulu. Bola dan batanya nungguin kamu.</p>
+      <button class="tombol-besar" id="tombolLanjut">▶ LANJUT</button>
+    </div>
+
+    <div class="lapisan sembunyi" id="layarSelesai">
+      <h2 class="merah">GAME OVER</h2>
+      <p class="skor-akhir" id="skorAkhir">Skor: 0</p>
+      <p id="pesanRekor">Rekor tertinggi: 0</p>
+      <button class="tombol-besar" id="tombolLagi">↻ MAIN LAGI</button>
+    </div>
+  </div>
+  <p id="petunjuk">Geser jari / ← → / A D untuk menggerakkan paddle • Ketuk / Spasi untuk meluncurkan bola &amp; jeda</p>
+</div>
+
+<script>
+"use strict";
+// ===== Neon Brick Breaker — game orisinal Zenoners Games =====
+var kanvas = document.getElementById("kanvas");
+var ctx = kanvas.getContext("2d");
+var LEBAR = 480, TINGGI = 600;
+
+var WARNA_BATA = ["#ff2e97", "#ff8a00", "#ffe93d", "#39ff9c", "#00e5ff", "#7c4dff", "#ff2e97", "#00e5ff"];
+
+var keadaan = "mulai"; // mulai | siap | main | jeda | selesai
+var skor = 0, level = 1, nyawa = 3;
+var rekor = parseInt(localStorage.getItem("neon-brick-breaker-rekor") || "0", 10) || 0;
+var suaraNyala = localStorage.getItem("neon-brick-breaker-suara") !== "mati";
+
+var paddle = { x: LEBAR / 2, lebarDasar: 92, lebar: 92, tinggi: 14, y: TINGGI - 42, lebarSampai: 0 };
+var bola = { x: LEBAR / 2, y: paddle.y - 12, r: 9, vx: 0, vy: 0, kecepatan: 330 };
+var bata = [], bonus = [], partikel = [];
+var tombol = {};
+var spanduk = { teks: "", sampai: 0 };
+
+// ---------- Suara bip retro (WebAudio) ----------
+var audioCtx = null;
+function bunyi(frekuensi, durasi, tipe, volume) {
+  if (!suaraNyala) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var osilator = audioCtx.createOscillator();
+    var penguat = audioCtx.createGain();
+    osilator.type = tipe || "square";
+    osilator.frequency.value = frekuensi;
+    penguat.gain.setValueAtTime(volume || 0.05, audioCtx.currentTime);
+    penguat.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + durasi);
+    osilator.connect(penguat).connect(audioCtx.destination);
+    osilator.start();
+    osilator.stop(audioCtx.currentTime + durasi);
+  } catch (e) { /* suara tidak tersedia, abaikan */ }
+}
+function bunyiNaik() { bunyi(523, 0.09); setTimeout(function () { bunyi(659, 0.09); }, 90); setTimeout(function () { bunyi(784, 0.14); }, 180); }
+function bunyiTurun() { bunyi(392, 0.12, "sawtooth", 0.04); setTimeout(function () { bunyi(262, 0.2, "sawtooth", 0.04); }, 120); }
+
+// ---------- Susun bata per level ----------
+function susunBata() {
+  bata = [];
+  var kolom = 8;
+  var baris = Math.min(4 + level - 1, 8);
+  var celah = 6, margin = 24, atas = 64;
+  var lebarBata = (LEBAR - margin * 2 - celah * (kolom - 1)) / kolom;
+  var tinggiBata = 24;
+  for (var b = 0; b < baris; b++) {
+    for (var k = 0; k < kolom; k++) {
+      // Baris teratas jadi bata kuat (2 pukulan) mulai level 3
+      var kuat = level >= 3 && b === 0;
+      bata.push({
+        x: margin + k * (lebarBata + celah),
+        y: atas + b * (tinggiBata + celah),
+        w: lebarBata, h: tinggiBata,
+        warna: WARNA_BATA[b % WARNA_BATA.length],
+        nyawaBata: kuat ? 2 : 1,
+        hidup: true
+      });
+    }
+  }
+}
+
+function kecepatanLevel() { return 320 + (level - 1) * 45; }
+
+function resetBola() {
+  bola.kecepatan = kecepatanLevel();
+  bola.x = paddle.x;
+  bola.y = paddle.y - bola.r - 2;
+  bola.vx = 0; bola.vy = 0;
+}
+
+function mulaiLevel() {
+  susunBata();
+  bonus = [];
+  paddle.lebar = paddle.lebarDasar;
+  paddle.lebarSampai = 0;
+  resetBola();
+  keadaan = "siap";
+  perbaruiHud();
+}
+
+function mulaiBaru() {
+  skor = 0; level = 1; nyawa = 3;
+  paddle.x = LEBAR / 2;
+  sembunyikanSemua();
+  mulaiLevel();
+  spanduk = { teks: "LEVEL 1 — KETUK UNTUK MELUNCURKAN!", sampai: performance.now() + 2200 };
+}
+
+function luncurkan() {
+  if (keadaan !== "siap") return;
+  var sudut = (Math.random() * 0.5 - 0.25); // sedikit acak biar seru
+  bola.vx = Math.sin(sudut) * bola.kecepatan;
+  bola.vy = -Math.cos(sudut) * bola.kecepatan;
+  keadaan = "main";
+  bunyi(440, 0.08);
+}
+
+function jedaAtauLanjut() {
+  if (keadaan === "main" || keadaan === "siap") {
+    keadaan = "jeda";
+    document.getElementById("layarJeda").classList.remove("sembunyi");
+  } else if (keadaan === "jeda") {
+    keadaan = bola.vx === 0 && bola.vy === 0 ? "siap" : "main";
+    document.getElementById("layarJeda").classList.add("sembunyi");
+  }
+}
+
+function sembunyikanSemua() {
+  ["layarMulai", "layarJeda", "layarSelesai"].forEach(function (id) {
+    document.getElementById(id).classList.add("sembunyi");
+  });
+}
+
+function gameOver() {
+  keadaan = "selesai";
+  var rekorBaru = skor > rekor;
+  if (rekorBaru) {
+    rekor = skor;
+    localStorage.setItem("neon-brick-breaker-rekor", String(rekor));
+  }
+  document.getElementById("skorAkhir").textContent = "Skor kamu: " + skor + "  •  Level " + level;
+  document.getElementById("pesanRekor").textContent = rekorBaru
+    ? "🎉 Rekor baru! Kamu memang jago menghancurkan bata."
+    : "Rekor tertinggi: " + rekor + ". Coba lagi, pasti bisa lebih tinggi!";
+  document.getElementById("layarSelesai").classList.remove("sembunyi");
+  bunyiTurun();
+  perbaruiHud();
+}
+
+function perbaruiHud() {
+  document.getElementById("skor").textContent = skor;
+  document.getElementById("level").textContent = level;
+  document.getElementById("rekor").textContent = rekor;
+  var hati = "";
+  for (var i = 0; i < 3; i++) hati += i < nyawa ? "♥" : "♡";
+  document.getElementById("nyawa").textContent = hati;
+}
+
+// ---------- Logika permainan ----------
+function ledakkan(x, y, warna) {
+  for (var i = 0; i < 12; i++) {
+    var sudut = Math.random() * Math.PI * 2;
+    var laju = 40 + Math.random() * 160;
+    partikel.push({ x: x, y: y, vx: Math.cos(sudut) * laju, vy: Math.sin(sudut) * laju, umur: 0.45, warna: warna });
+  }
+}
+
+function langkah(dt) {
+  // Paddle dari keyboard
+  var lajuPaddle = 520;
+  if (tombol.kiri) paddle.x -= lajuPaddle * dt;
+  if (tombol.kanan) paddle.x += lajuPaddle * dt;
+  paddle.x = Math.max(paddle.lebar / 2 + 4, Math.min(LEBAR - paddle.lebar / 2 - 4, paddle.x));
+
+  // Bonus paddle lebar kedaluwarsa?
+  if (paddle.lebarSampai && performance.now() > paddle.lebarSampai) {
+    paddle.lebar = paddle.lebarDasar;
+    paddle.lebarSampai = 0;
+  }
+
+  if (keadaan === "siap") {
+    bola.x = paddle.x;
+    bola.y = paddle.y - bola.r - 2;
+  }
+
+  if (keadaan === "main") {
+    // Sub-langkah biar bola cepat tidak menembus bata/paddle
+    var sisa = dt;
+    while (sisa > 0 && keadaan === "main") {
+      var sub = Math.min(sisa, 1 / 240);
+      sisa -= sub;
+      bola.x += bola.vx * sub;
+      bola.y += bola.vy * sub;
+
+      // Dinding kiri/kanan/atas
+      if (bola.x < bola.r + 2) { bola.x = bola.r + 2; bola.vx = Math.abs(bola.vx); bunyi(196, 0.05); }
+      if (bola.x > LEBAR - bola.r - 2) { bola.x = LEBAR - bola.r - 2; bola.vx = -Math.abs(bola.vx); bunyi(196, 0.05); }
+      if (bola.y < bola.r + 2) { bola.y = bola.r + 2; bola.vy = Math.abs(bola.vy); bunyi(196, 0.05); }
+
+      // Paddle: sudut pantul tergantung titik kena
+      if (bola.vy > 0 &&
+          bola.y + bola.r >= paddle.y && bola.y + bola.r <= paddle.y + paddle.tinggi + 10 &&
+          bola.x >= paddle.x - paddle.lebar / 2 - bola.r &&
+          bola.x <= paddle.x + paddle.lebar / 2 + bola.r) {
+        var posisi = (bola.x - paddle.x) / (paddle.lebar / 2); // -1 .. 1
+        posisi = Math.max(-1, Math.min(1, posisi));
+        var sudut = posisi * 1.05; // maks ~60 derajat dari vertikal
+        bola.vx = Math.sin(sudut) * bola.kecepatan;
+        bola.vy = -Math.cos(sudut) * bola.kecepatan;
+        bola.y = paddle.y - bola.r - 1;
+        bunyi(262, 0.06);
+      }
+
+      // Bata
+      for (var i = 0; i < bata.length; i++) {
+        var b = bata[i];
+        if (!b.hidup) continue;
+        if (bola.x + bola.r > b.x && bola.x - bola.r < b.x + b.w &&
+            bola.y + bola.r > b.y && bola.y - bola.r < b.y + b.h) {
+          // Tentukan sisi tumbukan dari tumpang-tindih terkecil
+          var tKiri = (bola.x + bola.r) - b.x;
+          var tKanan = (b.x + b.w) - (bola.x - bola.r);
+          var tAtas = (bola.y + bola.r) - b.y;
+          var tBawah = (b.y + b.h) - (bola.y - bola.r);
+          var terkecil = Math.min(tKiri, tKanan, tAtas, tBawah);
+          if (terkecil === tKiri) { bola.x = b.x - bola.r; bola.vx = -Math.abs(bola.vx); }
+          else if (terkecil === tKanan) { bola.x = b.x + b.w + bola.r; bola.vx = Math.abs(bola.vx); }
+          else if (terkecil === tAtas) { bola.y = b.y - bola.r; bola.vy = -Math.abs(bola.vy); }
+          else { bola.y = b.y + b.h + bola.r; bola.vy = Math.abs(bola.vy); }
+
+          b.nyawaBata--;
+          if (b.nyawaBata <= 0) {
+            b.hidup = false;
+            skor += 10;
+            bola.kecepatan = Math.min(bola.kecepatan + 4, kecepatanLevel() + 160);
+            var laju = Math.hypot(bola.vx, bola.vy) || 1;
+            bola.vx = bola.vx / laju * bola.kecepatan;
+            bola.vy = bola.vy / laju * bola.kecepatan;
+            ledakkan(b.x + b.w / 2, b.y + b.h / 2, b.warna);
+            bunyi(520 + Math.random() * 220, 0.07);
+            // Sesekali jatuhkan bonus paddle lebar
+            if (Math.random() < 0.14) {
+              bonus.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, vy: 150 });
+            }
+            perbaruiHud();
+            if (bata.every(function (x) { return !x.hidup; })) {
+              level++;
+              skor += 100;
+              bunyiNaik();
+              mulaiLevel();
+              spanduk = { teks: "LEVEL " + level + " — MAKIN CEPAT!", sampai: performance.now() + 2200 };
+              perbaruiHud();
+            }
+          } else {
+            skor += 5;
+            bunyi(330, 0.06, "triangle", 0.06);
+            perbaruiHud();
+          }
+          break;
+        }
+      }
+
+      // Bola jatuh
+      if (bola.y - bola.r > TINGGI) {
+        nyawa--;
+        perbaruiHud();
+        if (nyawa <= 0) { gameOver(); }
+        else {
+          bunyiTurun();
+          bonus = [];
+          paddle.lebar = paddle.lebarDasar;
+          paddle.lebarSampai = 0;
+          resetBola();
+          keadaan = "siap";
+          spanduk = { teks: "NYAWA TERSISA " + nyawa + " — KETUK UNTUK MELUNCURKAN", sampai: performance.now() + 2000 };
+        }
+      }
+    }
+  }
+
+  // Bonus jatuh
+  for (var j = bonus.length - 1; j >= 0; j--) {
+    var bn = bonus[j];
+    bn.y += bn.vy * dt;
+    if (bn.y >= paddle.y - 6 && bn.y <= paddle.y + paddle.tinggi &&
+        bn.x >= paddle.x - paddle.lebar / 2 && bn.x <= paddle.x + paddle.lebar / 2) {
+      paddle.lebar = 150;
+      paddle.lebarSampai = performance.now() + 12000;
+      skor += 25;
+      bunyiNaik();
+      spanduk = { teks: "PADDLE LEBAR! +25", sampai: performance.now() + 1400 };
+      bonus.splice(j, 1);
+      perbaruiHud();
+    } else if (bn.y > TINGGI + 20) {
+      bonus.splice(j, 1);
+    }
+  }
+
+  // Partikel
+  for (var p = partikel.length - 1; p >= 0; p--) {
+    var pt = partikel[p];
+    pt.umur -= dt;
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.vy += 300 * dt;
+    if (pt.umur <= 0) partikel.splice(p, 1);
+  }
+}
+
+// ---------- Gambar ----------
+function gambar() {
+  ctx.clearRect(0, 0, LEBAR, TINGGI);
+
+  // Garis latar samar ala grid retro
+  ctx.strokeStyle = "rgba(0,229,255,0.07)";
+  ctx.lineWidth = 1;
+  for (var gx = 40; gx < LEBAR; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, TINGGI); ctx.stroke(); }
+  for (var gy = 40; gy < TINGGI; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(LEBAR, gy); ctx.stroke(); }
+
+  // Bata
+  bata.forEach(function (b) {
+    if (!b.hidup) return;
+    ctx.save();
+    ctx.shadowColor = b.warna;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = b.warna;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 5);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.beginPath();
+    ctx.roundRect(b.x + 3, b.y + 3, b.w - 6, 6, 3);
+    ctx.fill();
+    if (b.nyawaBata > 1) { // bata kuat: garis tengah
+      ctx.fillStyle = "rgba(10,6,24,0.55)";
+      ctx.fillRect(b.x + 4, b.y + b.h / 2 - 2, b.w - 8, 4);
+    }
+    ctx.restore();
+  });
+
+  // Bonus kapsul bintang
+  bonus.forEach(function (bn) {
+    ctx.save();
+    ctx.shadowColor = "#39ff9c";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "#39ff9c";
+    ctx.beginPath();
+    ctx.roundRect(bn.x - 17, bn.y - 10, 34, 20, 10);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#04240f";
+    ctx.font = "bold 14px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("★", bn.x, bn.y + 1);
+    ctx.restore();
+  });
+
+  // Partikel
+  partikel.forEach(function (pt) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, pt.umur / 0.45);
+    ctx.fillStyle = pt.warna;
+    ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
+    ctx.restore();
+  });
+
+  // Paddle
+  ctx.save();
+  ctx.shadowColor = "#00e5ff";
+  ctx.shadowBlur = 16;
+  var gradasi = ctx.createLinearGradient(paddle.x - paddle.lebar / 2, 0, paddle.x + paddle.lebar / 2, 0);
+  gradasi.addColorStop(0, "#00e5ff");
+  gradasi.addColorStop(0.5, "#39ff9c");
+  gradasi.addColorStop(1, "#00e5ff");
+  ctx.fillStyle = gradasi;
+  ctx.beginPath();
+  ctx.roundRect(paddle.x - paddle.lebar / 2, paddle.y, paddle.lebar, paddle.tinggi, 7);
+  ctx.fill();
+  ctx.restore();
+
+  // Bola
+  ctx.save();
+  ctx.shadowColor = "#ff2e97";
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(bola.x, bola.y, bola.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ff2e97";
+  ctx.beginPath();
+  ctx.arc(bola.x, bola.y, bola.r * 0.55, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Petunjuk meluncurkan
+  if (keadaan === "siap") {
+    ctx.save();
+    ctx.fillStyle = "rgba(232,246,255,0.9)";
+    ctx.font = "bold 17px Arial";
+    ctx.textAlign = "center";
+    if (Math.floor(performance.now() / 500) % 2 === 0) {
+      ctx.fillText("KETUK / SPASI UNTUK MELUNCURKAN", LEBAR / 2, paddle.y - 46);
+    }
+    ctx.restore();
+  }
+
+  // Spanduk level/bonus
+  if (spanduk.teks && performance.now() < spanduk.sampai) {
+    ctx.save();
+    ctx.fillStyle = "#ffe93d";
+    ctx.shadowColor = "#ffe93d";
+    ctx.shadowBlur = 12;
+    ctx.font = "bold 21px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(spanduk.teks, LEBAR / 2, TINGGI / 2 + 60);
+    ctx.restore();
+  }
+}
+
+// ---------- Loop utama ----------
+var waktuTerakhir = performance.now();
+function loop(sekarang) {
+  var dt = Math.min((sekarang - waktuTerakhir) / 1000, 0.033);
+  waktuTerakhir = sekarang;
+  if (keadaan !== "jeda" && keadaan !== "mulai" && keadaan !== "selesai") langkah(dt);
+  gambar();
+  requestAnimationFrame(loop);
+}
+
+// ---------- Kontrol sentuh / mouse ----------
+var sentuh = null;
+function posisiKanvas(e) {
+  var kotak = kanvas.getBoundingClientRect();
+  return (e.clientX - kotak.left) / kotak.width * LEBAR;
+}
+kanvas.addEventListener("pointerdown", function (e) {
+  e.preventDefault();
+  sentuh = { x: e.clientX, waktu: performance.now(), gerak: 0 };
+  paddle.x = posisiKanvas(e);
+});
+kanvas.addEventListener("pointermove", function (e) {
+  if (!sentuh && e.pointerType !== "mouse") return;
+  if (sentuh) sentuh.gerak = Math.max(sentuh.gerak, Math.abs(e.clientX - sentuh.x));
+  if (sentuh || e.buttons > 0) paddle.x = posisiKanvas(e);
+});
+kanvas.addEventListener("pointerup", function (e) {
+  e.preventDefault();
+  var ketuk = sentuh && sentuh.gerak < 12 && performance.now() - sentuh.waktu < 350;
+  sentuh = null;
+  if (ketuk && keadaan === "siap") luncurkan();
+});
+kanvas.addEventListener("pointercancel", function () { sentuh = null; });
+
+// ---------- Kontrol keyboard ----------
+document.addEventListener("keydown", function (e) {
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { tombol.kiri = true; e.preventDefault(); }
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { tombol.kanan = true; e.preventDefault(); }
+  if (e.key === " " || e.key === "Spacebar") {
+    e.preventDefault();
+    if (keadaan === "siap") luncurkan();
+    else if (keadaan === "main" || keadaan === "jeda") jedaAtauLanjut();
+    else if (keadaan === "mulai" || keadaan === "selesai") mulaiBaru();
+  }
+  if (e.key === "p" || e.key === "P" || e.key === "Escape") jedaAtauLanjut();
+  if (e.key === "Enter" && (keadaan === "mulai" || keadaan === "selesai")) mulaiBaru();
+});
+document.addEventListener("keyup", function (e) {
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") tombol.kiri = false;
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") tombol.kanan = false;
+});
+
+// ---------- Tombol ----------
+document.getElementById("tombolMulai").addEventListener("click", mulaiBaru);
+document.getElementById("tombolLagi").addEventListener("click", mulaiBaru);
+document.getElementById("tombolLanjut").addEventListener("click", jedaAtauLanjut);
+document.getElementById("tombolJeda").addEventListener("click", jedaAtauLanjut);
+var tombolSuara = document.getElementById("tombolSuara");
+function perbaruiTombolSuara() { tombolSuara.textContent = suaraNyala ? "🔊" : "🔇"; }
+tombolSuara.addEventListener("click", function () {
+  suaraNyala = !suaraNyala;
+  localStorage.setItem("neon-brick-breaker-suara", suaraNyala ? "nyala" : "mati");
+  perbaruiTombolSuara();
+  if (suaraNyala) bunyi(660, 0.08);
+});
+
+// Jeda otomatis kalau tab ditinggal
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden && keadaan === "main") jedaAtauLanjut();
+});
+
+// ---------- Awal: tampilkan bata di belakang layar mulai ----------
+susunBata();
+resetBola();
+perbaruiHud();
+perbaruiTombolSuara();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
